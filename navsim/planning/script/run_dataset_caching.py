@@ -1,20 +1,21 @@
-import logging
-import os
-import uuid
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
+from pathlib import Path
+import logging
+import uuid
+import os
 
 import hydra
-import pytorch_lightning as pl
 from hydra.utils import instantiate
+from omegaconf import DictConfig
+import pytorch_lightning as pl
+
 from nuplan.planning.utils.multithreading.worker_pool import WorkerPool
 from nuplan.planning.utils.multithreading.worker_utils import worker_map
-from omegaconf import DictConfig
 
-from navsim.agents.abstract_agent import AbstractAgent
-from navsim.common.dataclasses import SceneFilter, SensorConfig
-from navsim.common.dataloader import SceneLoader
 from navsim.planning.training.dataset import Dataset
+from navsim.common.dataloader import SceneLoader
+from navsim.common.dataclasses import SceneFilter, SensorConfig
+from navsim.agents.abstract_agent import AbstractAgent
 
 logger = logging.getLogger(__name__)
 
@@ -40,12 +41,11 @@ def cache_features(args: List[Dict[str, Union[List[str], DictConfig]]]) -> List[
     scene_filter.log_names = log_names
     scene_filter.tokens = tokens
     scene_loader = SceneLoader(
-        synthetic_sensor_path=Path(cfg.synthetic_sensor_path),
-        original_sensor_path=Path(cfg.original_sensor_path),
+        sensor_blobs_path=Path(cfg.sensor_blobs_path),
         data_path=Path(cfg.navsim_log_path),
-        synthetic_scenes_path=Path(cfg.synthetic_scenes_path),
         scene_filter=scene_filter,
         sensor_config=agent.get_sensor_config(),
+        load_image_path=True
     )
     logger.info(f"Extracted {len(scene_loader.tokens)} scenarios for thread_id={thread_id}, node_id={node_id}.")
 
@@ -66,7 +66,7 @@ def main(cfg: DictConfig) -> None:
     :param cfg: omegaconf dictionary
     """
     logger.info("Global Seed set to 0")
-    pl.seed_everything(0, workers=True)
+    pl.seed_everything(0)
 
     logger.info("Building Worker")
     worker: WorkerPool = instantiate(cfg.worker)
@@ -74,13 +74,10 @@ def main(cfg: DictConfig) -> None:
     logger.info("Building SceneLoader")
     scene_filter: SceneFilter = instantiate(cfg.train_test_split.scene_filter)
     data_path = Path(cfg.navsim_log_path)
-    synthetic_sensor_path = Path(cfg.synthetic_sensor_path)
-    original_sensor_path = Path(cfg.original_sensor_path)
+    sensor_blobs_path = Path(cfg.sensor_blobs_path)
     scene_loader = SceneLoader(
-        synthetic_sensor_path=synthetic_sensor_path,
-        original_sensor_path=original_sensor_path,
+        sensor_blobs_path=sensor_blobs_path,
         data_path=data_path,
-        synthetic_scenes_path=Path(cfg.synthetic_scenes_path),
         scene_filter=scene_filter,
         sensor_config=SensorConfig.build_no_sensors(),
     )
